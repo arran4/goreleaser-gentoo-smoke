@@ -32,7 +32,7 @@ release:
     owner: arran4
     name: goreleaser-gentoo-smoke
 
-gentoo_overlay:
+gentoo_overlays:
   - name: goreleaser-gentoo-smoke
     bin: true
     type: bin
