@@ -23,6 +23,8 @@ archives:
       - LICENSE
       - goreleaser-gentoo-smoke.1
       - config.yaml
+      - systemd-service.service
+      - initd-script.sh
 
 checksum:
   name_template: "checksums.txt"
@@ -58,15 +60,13 @@ gentoo_overlays:
       - ~arm64
     meta_cache: true
 
-    files:
-      - glob: goreleaser-gentoo-smoke.1
-      - glob: config.yaml
-      - glob: systemd-service.service
-      - glob: initd-script.sh
-
     doins:
-      - src: config.yaml
+      - src_id: default
+        src: config.yaml
         dst: /etc/goreleaser-gentoo-smoke/goreleaser-gentoo-smoke.conf
+
+    dobin:
+      - src_id: default
 
     doman:
       - goreleaser-gentoo-smoke.1
@@ -76,11 +76,13 @@ gentoo_overlays:
         description: enables systemd installation
 
     systemd:
-      - src: systemd-service.service
+      - src_id: default
+        src: systemd-service.service
         use: [systemd]
 
     doinitd:
-      - src: initd-script.sh
+      - src_id: default
+        src: initd-script.sh
         dst: /etc/init.d/goreleaser-gentoo-smoke
         use: ["!systemd"]
 
