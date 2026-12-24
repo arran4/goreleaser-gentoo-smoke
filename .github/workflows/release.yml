@@ -1,81 +1,84 @@
-name: release
+name: Publisher v0.0.5 smoke
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
-      action:
-        description: 'The action to run with git-tag-inc'
+      mode:
+        description: Preview locally, or publish an approved immutable smoke tag
         type: choice
+        options: [preview, release]
+        default: preview
         required: true
-        default: 'patch'
-        options:
-          - patch
-          - minor
-          - major
-          - release
-          - test
-          - uat
-          - alpha
-          - beta
-          - rc
-          - next
-      force:
-        description: 'Force'
-        type: boolean
-        required: true
-        default: true
-      goreleaser_branch:
-        description: 'The branch to get goreleaser source from'
+      version:
+        description: New vX.Y.Z tag (required only for release)
         type: string
         required: false
-        default: 'feature/gentoo-ebuild'
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: gentoo-smoke-release
+  cancel-in-progress: false
 
 jobs:
-  release:
+  smoke:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: smoke
     steps:
-      - name: Checkout app repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
+          path: smoke
           fetch-depth: 0
-      - name: Configure Git user
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-      - name: Run git-tag-inc-action
-        id: git-tag-inc
-        if: github.event_name == 'workflow_dispatch'
-        uses: arran4/git-tag-inc-action@main
+      - uses: actions/checkout@v7
         with:
-          action: ${{ inputs.force == true && '--force ' || '' }}${{ inputs.action }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Push new tag
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          git push origin ${{ steps.git-tag-inc.outputs.version }}
-      - name: Set up Go
-        uses: actions/setup-go@v5
+          repository: arran4/goreleaser
+          ref: 88b317d17b7b8e67c6bc99043ae24431e8baaf29
+          path: fork
+          persist-credentials: false
+      - uses: actions/setup-go@v6
         with:
-          go-version: stable
-      - name: Build GoReleaser from PR branch
+          go-version-file: fork/go.mod
+          cache-dependency-path: fork/go.sum
+      - name: Build exact GoReleaser candidate
+        working-directory: fork
         run: |
-          git clone --depth=1 \
-            --branch ${{ inputs.goreleaser_branch || 'feature/gentoo-ebuild' }} \
-            https://github.com/arran4/goreleaser.git \
-            /tmp/goreleaser-pr
-          cd /tmp/goreleaser-pr
-          git log -1
-          go install .
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: Run GoReleaser
+          set -eu
+          test "$(git rev-parse HEAD)" = 88b317d17b7b8e67c6bc99043ae24431e8baaf29
+          grep -Fx $'\tgithub.com/arran4/gentoo-overlay-publisher v0.0.5' go.mod
+          go build -o "$RUNNER_TEMP/goreleaser" .
+          "$RUNNER_TEMP/goreleaser" --version
+      - name: No-write snapshot
+        if: inputs.mode == 'preview'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/goreleaser" check
+          "$RUNNER_TEMP/goreleaser" release --snapshot --clean --skip=publish
+          find dist/gentoo -name '*.ebuild' -print -quit | grep .
+      - name: Create new smoke release and overlay review
+        if: inputs.mode == 'release'
+        env:
+          TAG: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           GENTOO_OVERLAY_TOKEN: ${{ secrets.GENTOO_OVERLAY_TOKEN }}
         run: |
-          goreleaser release --clean 
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -n "$GENTOO_OVERLAY_TOKEN"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch origin main --tags
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          remote=$(git ls-remote --tags origin "refs/tags/$TAG")
+          test -z "$remote"
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$TAG" <<< "$releases"; then exit 1; fi
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
+          "$RUNNER_TEMP/goreleaser" release --clean

@@ -16,6 +16,7 @@ builds:
 
 archives:
   - id: default
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats:
       - tar.gz
     files:
@@ -36,15 +37,13 @@ release:
 
 gentoo_overlays:
   - name: goreleaser-gentoo-smoke
-    bin: true
-    type: bin
-    keep_versions: 1
+    keep_versions: 2
     version_retention_strategy: keep_latest
     repository:
       owner: arran4
       name: goreleaser-gentoo-smoke-overlay
       token: "{{ .Env.GENTOO_OVERLAY_TOKEN }}"
-      branch: "{{.ProjectName}}-{{.Version}}"
+      branch: "smoke-release-{{ .Version }}"
       pull_request:
         enabled: true
         draft: false
@@ -65,8 +64,12 @@ gentoo_overlays:
         src: config.yaml
         dst: /etc/goreleaser-gentoo-smoke/goreleaser-gentoo-smoke.conf
 
-    dobin:
+    dodoc:
+      - README.md
+      - LICENSE
       - src_id: default
+        src: config.yaml
+        dst: examples/settings.example
 
     doman:
       - goreleaser-gentoo-smoke.1
@@ -78,12 +81,13 @@ gentoo_overlays:
     systemd:
       - src_id: default
         src: systemd-service.service
+        dst: goreleaser-gentoo-smoke.service
         use: [systemd]
 
     doinitd:
       - src_id: default
         src: initd-script.sh
-        dst: /etc/init.d/goreleaser-gentoo-smoke
+        dst: goreleaser-gentoo-smoke
         use: ["!systemd"]
 
     dosym:
