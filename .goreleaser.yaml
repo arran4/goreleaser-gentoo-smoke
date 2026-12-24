@@ -2,6 +2,10 @@ version: 2
 
 project_name: goreleaser-gentoo-smoke
 
+# Gentoo requires a natural package version; use a unique numeric prerelease for previews.
+snapshot:
+  version_template: "{{ incpatch .Version }}-pre.{{ .Timestamp }}"
+
 builds:
   - id: default
     main: .
