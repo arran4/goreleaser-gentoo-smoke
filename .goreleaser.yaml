@@ -36,23 +36,21 @@ release:
     name: goreleaser-gentoo-smoke
 
 gentoo_overlays:
-  - name: goreleaser-gentoo-smoke-publisher
-    bin: true
-    type: bin
+  - name: goreleaser-gentoo-smoke
     keep_versions: 2
     version_retention_strategy: keep_latest
     repository:
       owner: arran4
       name: goreleaser-gentoo-smoke-overlay
       token: "{{ .Env.GENTOO_OVERLAY_TOKEN }}"
-      branch: "publisher-v005-smoke-{{ .Version }}"
+      branch: "smoke-release-{{ .Version }}"
       pull_request:
         enabled: true
         draft: false
         base:
           owner: arran4
           name: goreleaser-gentoo-smoke-overlay
-          branch: publisher-v005-smoke
+          branch: main
     homepage: https://github.com/arran4/goreleaser-gentoo-smoke
     description: Disposable GoReleaser Gentoo ebuild smoke test
     license: MIT
@@ -96,4 +94,4 @@ gentoo_overlays:
       - src: /usr/bin/goreleaser-gentoo-smoke
         dst: /usr/bin/ggs
 
-    commit_msg_template: "app-misc/goreleaser-gentoo-smoke-publisher-bin: bump to {{ .Tag }}"
+    commit_msg_template: "app-misc/goreleaser-gentoo-smoke-bin: bump to {{ .Tag }}"

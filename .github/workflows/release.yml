@@ -18,12 +18,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: publisher-v005-smoke
+  group: gentoo-smoke-release
   cancel-in-progress: false
 
 jobs:
   smoke:
-    if: github.ref == 'refs/heads/publisher-v005-smoke'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -73,8 +73,8 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test -n "$GENTOO_OVERLAY_TOKEN"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git fetch origin publisher-v005-smoke --tags
-          test "$(git rev-parse origin/publisher-v005-smoke)" = "$GITHUB_SHA"
+          git fetch origin main --tags
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
           remote=$(git ls-remote --tags origin "refs/tags/$TAG")
           test -z "$remote"
           releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
