@@ -1,0 +1,6 @@
+[Unit]
+Description=GoReleaser Gentoo smoke fixture
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/goreleaser-gentoo-smoke --version
