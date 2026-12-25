@@ -71,7 +71,14 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test -n "$GENTOO_OVERLAY_TOKEN"
+          if [[ -z "$GENTOO_OVERLAY_TOKEN" ]]; then
+            echo "::error::GENTOO_OVERLAY_TOKEN is not configured; no release created."
+            exit 1
+          fi
+          if ! GH_TOKEN="$GENTOO_OVERLAY_TOKEN" gh api repos/arran4/goreleaser-gentoo-smoke-overlay --silent; then
+            echo "::error::Overlay credential cannot access its destination repository; no release created."
+            exit 1
+          fi
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git fetch origin main --tags
           test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
